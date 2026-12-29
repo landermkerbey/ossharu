@@ -34,15 +34,16 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createAzureSynthesizer = createAzureSynthesizer;
+exports.buildSsml = buildSsml;
 const sdk = __importStar(require("microsoft-cognitiveservices-speech-sdk"));
 function createAzureSynthesizer(region, apiKey) {
-    return ({ text, voice, speed }) => {
+    return ({ text, voice, speed, pronunciation }) => {
         return new Promise((resolve, reject) => {
             const speechConfig = sdk.SpeechConfig.fromSubscription(apiKey, region);
             speechConfig.speechSynthesisVoiceName = voice;
             speechConfig.speechSynthesisOutputFormat =
                 sdk.SpeechSynthesisOutputFormat.Audio16Khz32KBitRateMonoMp3;
-            const ssml = buildSsml(text, voice, speed);
+            const ssml = buildSsml({ text, voice, speed, pronunciation });
             const synthesizer = new sdk.SpeechSynthesizer(speechConfig);
             synthesizer.speakSsmlAsync(ssml, (result) => {
                 synthesizer.close();
@@ -60,13 +61,18 @@ function createAzureSynthesizer(region, apiKey) {
         });
     };
 }
-function buildSsml(text, voice, speed) {
+function buildSsml({ text, voice, speed, pronunciation }) {
     const rate = speedToSsmlRate(speed);
+    // Voice names start with their locale, as in "ja-JP-NanamiNeural".
+    const language = voice.split('-').slice(0, 2).join('-');
+    const content = pronunciation
+        ? `<phoneme alphabet="sapi" ph="${escapeXml(pronunciation)}">${escapeXml(text)}</phoneme>`
+        : escapeXml(text);
     return [
-        `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="ja-JP">`,
+        `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${language}">`,
         `  <voice name="${voice}">`,
         `    <prosody rate="${rate}">`,
-        `      ${escapeXml(text)}`,
+        `      ${content}`,
         `    </prosody>`,
         `  </voice>`,
         `</speak>`,

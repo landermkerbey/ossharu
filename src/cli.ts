@@ -84,6 +84,7 @@ export async function runCli(options: RunCliOptions): Promise<void> {
     )
     .option('--voice <voice>', 'voice name')
     .option('--speed <number>', 'speech speed', parseFloat)
+    .option('--pronunciation <phones>', 'SAPI phones to read a single text with, e.g. "zhang 3"')
     .option('--output-dir <path>', 'output directory')
     .option('--region <region>', 'Azure region')
     .option('--api-key <key>', 'Azure API key')
@@ -142,6 +143,7 @@ export async function runCli(options: RunCliOptions): Promise<void> {
         try {
           const outputPath = await synthesizeSpeech({
             text,
+            pronunciation: opts.pronunciation,
             voice: config.voice,
             speed: config.speed,
             outputDir: config.outputDir,

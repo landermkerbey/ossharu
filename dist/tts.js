@@ -34,21 +34,35 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.synthesizeSpeech = synthesizeSpeech;
+const crypto_1 = require("crypto");
 const fs = __importStar(require("fs"));
 const path = __importStar(require("path"));
 const MAX_TEXT_IN_FILENAME = 30;
-async function synthesizeSpeech(options) {
-    const { text, voice, speed, outputDir, synthesizer, force } = options;
+// The part of the filename before the timestamp. If the text does not fit
+// unchanged, a hash keeps similar texts apart.
+function fileStem(text) {
     const slug = text.slice(0, MAX_TEXT_IN_FILENAME).replace(/[/\\?%*:|"<>]/g, '-');
-    const existingFile = fs.readdirSync(outputDir)
-        .find(f => (f === `${slug}.mp3` || f.startsWith(`${slug}-`)) && f.endsWith('.mp3'));
+    if (slug === text)
+        return slug;
+    return `${slug}-${(0, crypto_1.createHash)('sha256').update(text).digest('hex').slice(0, 8)}`;
+}
+function isFileFor(stem, file) {
+    return file === `${stem}.mp3`
+        || (file.startsWith(`${stem}-`) && /^\d+\.mp3$/.test(file.slice(stem.length + 1)));
+}
+async function synthesizeSpeech(options) {
+    const { text, voice, speed, pronunciation, outputDir, synthesizer, force } = options;
+    const stem = fileStem(text) + (pronunciation ? ` (${pronunciation})` : '');
+    const existingFile = fs.readdirSync(outputDir).find(file => isFileFor(stem, file));
     if (existingFile && !force) {
         return path.join(outputDir, existingFile);
     }
-    const audioData = await synthesizer({ text, voice, speed });
+    const audioData = await synthesizer({
+        text, voice, speed, ...(pronunciation && { pronunciation }),
+    });
     const outputPath = existingFile
         ? path.join(outputDir, existingFile)
-        : path.join(outputDir, `${slug}-${Date.now()}.mp3`);
+        : path.join(outputDir, `${stem}-${Date.now()}.mp3`);
     fs.writeFileSync(outputPath, audioData);
     return outputPath;
 }
