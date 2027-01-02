@@ -112,7 +112,7 @@ async function runCli(options) {
             const entries = JSON.parse(raw);
             for (const entry of entries) {
                 try {
-                    const outputPath = await (0, tts_1.synthesizeSpeech)({
+                    const { path: outputPath, reused } = await (0, tts_1.synthesize)({
                         text: entry.text,
                         voice: entry.voice ?? config.voice,
                         speed: entry.speed ?? config.speed,
@@ -121,7 +121,7 @@ async function runCli(options) {
                         force: opts.force,
                     });
                     if (opts.json) {
-                        onOutput(JSON.stringify({ status: 'ok', text: entry.text, path: outputPath }));
+                        onOutput(JSON.stringify({ status: 'ok', text: entry.text, path: outputPath, reused }));
                     }
                     else {
                         onOutput(`Generated: ${outputPath}`);
@@ -142,7 +142,7 @@ async function runCli(options) {
         }
         else if (text) {
             try {
-                const outputPath = await (0, tts_1.synthesizeSpeech)({
+                const { path: outputPath, reused } = await (0, tts_1.synthesize)({
                     text,
                     voice: config.voice,
                     speed: config.speed,
@@ -151,7 +151,7 @@ async function runCli(options) {
                     force: opts.force,
                 });
                 if (opts.json) {
-                    onOutput(JSON.stringify({ status: 'ok', text, path: outputPath }));
+                    onOutput(JSON.stringify({ status: 'ok', text, path: outputPath, reused }));
                 }
                 else {
                     onOutput(`Generated: ${outputPath}`);

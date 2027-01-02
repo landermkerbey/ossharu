@@ -1,6 +1,6 @@
 import { Command, Option, OptionValues } from 'commander';
 import { loadConfig } from './config';
-import { synthesizeSpeech, SynthesizerFn } from './tts';
+import { synthesize, synthesizeSpeech, SynthesizerFn } from './tts';
 import * as fs from 'fs';
 import * as readline from 'readline';
 
@@ -115,7 +115,7 @@ export async function runCli(options: RunCliOptions): Promise<void> {
 
 	for (const entry of entries) {
 	  try {
-	    const outputPath = await synthesizeSpeech({
+	    const { path: outputPath, reused } = await synthesize({
 	      text: entry.text,
 	      voice: entry.voice ?? config.voice,
 	      speed: entry.speed ?? config.speed,
@@ -124,7 +124,7 @@ export async function runCli(options: RunCliOptions): Promise<void> {
 	      force: opts.force,
 	    });
 	    if (opts.json) {
-	      onOutput(JSON.stringify({ status: 'ok', text: entry.text, path: outputPath }));
+	      onOutput(JSON.stringify({ status: 'ok', text: entry.text, path: outputPath, reused }));
 	    } else {
 	      onOutput(`Generated: ${outputPath}`);
 	    }
@@ -140,7 +140,7 @@ export async function runCli(options: RunCliOptions): Promise<void> {
 	}
       } else if (text) {
         try {
-          const outputPath = await synthesizeSpeech({
+          const { path: outputPath, reused } = await synthesize({
             text,
             voice: config.voice,
             speed: config.speed,
@@ -149,7 +149,7 @@ export async function runCli(options: RunCliOptions): Promise<void> {
             force: opts.force,
           });
           if (opts.json) {
-            onOutput(JSON.stringify({ status: 'ok', text, path: outputPath }));
+            onOutput(JSON.stringify({ status: 'ok', text, path: outputPath, reused }));
           } else {
             onOutput(`Generated: ${outputPath}`);
           }

@@ -35,10 +35,21 @@ export function createAzureSynthesizer(region: string, apiKey: string): Synthesi
   };
 }
 
-function buildSsml(text: string, voice: string, speed: number): string {
+/**
+ * The locale a voice name starts with, for `xml:lang`: "zh-CN-Yunfan:DragonHDLatestNeural" →
+ * "zh-CN", "zh-CN-liaoning-XiaobeiNeural" → "zh-CN-liaoning", "zh-Multitalker:…" → "zh".
+ * A wrong label can make a multilingual voice read text shared between languages (汉字/漢字)
+ * in the wrong one. Names without a locale get "en-US": SSML requires some value.
+ */
+export function voiceLocale(voice: string): string {
+  const locale = /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|\d{3})(-[a-z]+)?)?(?=-)/.exec(voice);
+  return locale?.[0] ?? 'en-US';
+}
+
+export function buildSsml(text: string, voice: string, speed: number): string {
   const rate = speedToSsmlRate(speed);
   return [
-    `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="ja-JP">`,
+    `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voiceLocale(voice)}">`,
     `  <voice name="${voice}">`,
     `    <prosody rate="${rate}">`,
     `      ${escapeXml(text)}`,

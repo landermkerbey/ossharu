@@ -1,4 +1,4 @@
-import { synthesizeSpeech } from '../src/tts';
+import { INDEX_FILE, synthesize, synthesizeSpeech } from '../src/tts';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
@@ -150,4 +150,70 @@ describe('synthesizeSpeech', () => {
     expect(fs.readFileSync(secondPath)).toEqual(Buffer.from('new-audio'));
   });
 
+
+  describe('reuse is exact', () => {
+    const say = (text: string, more: { voice?: string; speed?: number; force?: boolean; audio?: string } = {}) => {
+      const synthesizer = jest.fn().mockResolvedValue(Buffer.from(more.audio ?? `audio of ${text}`));
+      return synthesize({
+        text,
+        voice: more.voice ?? 'fr-FR-Remy:DragonHDLatestNeural',
+        speed: more.speed ?? 1.0,
+        outputDir: tmpDir,
+        synthesizer,
+        ...(more.force ? { force: true } : {}),
+      }).then((r) => ({ ...r, synthesizer }));
+    };
+
+    it('a word is not taken for a hyphenated word it begins ("peut" vs "peut-être")', async () => {
+      const longer = await say('peut-être');
+      const word = await say('peut');
+      expect(word.reused).toBe(false);
+      expect(word.synthesizer).toHaveBeenCalledTimes(1);
+      expect(word.path).not.toBe(longer.path);
+      expect(fs.readFileSync(word.path, 'utf-8')).toBe('audio of peut');
+      const again = await say('peut');
+      expect(again).toMatchObject({ path: word.path, reused: true });
+      expect(again.synthesizer).not.toHaveBeenCalled();
+    });
+
+    it('two long texts that share their first 30 characters get two clips', async () => {
+      const opening = 'Le 15 septembre 1840, vers six heures du matin, ';
+      const a = await say(`${opening}la Ville-de-Montereau fumait.`);
+      const b = await say(`${opening}des gens arrivaient hors d'haleine.`);
+      expect(b.reused).toBe(false);
+      expect(b.path).not.toBe(a.path);
+      expect(fs.readFileSync(a.path, 'utf-8')).toContain('Montereau');
+      expect(fs.readFileSync(b.path, 'utf-8')).toContain('haleine');
+    });
+
+    it('the same text in another voice or speed is another clip', async () => {
+      const remy = await say('bonjour');
+      const vivienne = await say('bonjour', { voice: 'fr-FR-Vivienne:DragonHDLatestNeural' });
+      const slow = await say('bonjour', { speed: 0.8 });
+      expect(new Set([remy.path, vivienne.path, slow.path]).size).toBe(3);
+      expect([vivienne.reused, slow.reused]).toEqual([false, false]);
+    });
+
+    it('force remakes only the clip for this text', async () => {
+      const other = await say('peut-être');
+      const word = await say('peut', { audio: 'first' });
+      const remade = await say('peut', { force: true, audio: 'second' });
+      expect(remade.path).toBe(word.path);
+      expect(fs.readFileSync(remade.path, 'utf-8')).toBe('second');
+      expect(fs.readFileSync(other.path, 'utf-8')).toBe('audio of peut-être');
+    });
+
+    it('a clip made before the index is reused only by its exact name, then indexed', async () => {
+      fs.writeFileSync(path.join(tmpDir, 'peut-être-1700000000000.mp3'), 'legacy hyphenated');
+      fs.writeFileSync(path.join(tmpDir, 'bonjour-1700000000000.mp3'), 'legacy bonjour');
+      const bonjour = await say('bonjour');
+      expect(bonjour).toMatchObject({ reused: true });
+      expect(path.basename(bonjour.path)).toBe('bonjour-1700000000000.mp3');
+      const peut = await say('peut');
+      expect(peut.reused).toBe(false);
+      const index = JSON.parse(fs.readFileSync(path.join(tmpDir, INDEX_FILE), 'utf-8'));
+      expect(Object.values(index.clips)).toContain('bonjour-1700000000000.mp3');
+      expect(fs.readdirSync(tmpDir).some((f) => f.endsWith('.tmp'))).toBe(false);
+    });
+  });
 });

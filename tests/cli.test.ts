@@ -255,6 +255,7 @@ describe('runCli', () => {
       status: 'ok',
       text: 'こんにちは',
       path: expect.stringMatching(/こんにちは.*\.mp3$/),
+      reused: false,
     });
   });
 
@@ -318,9 +319,9 @@ describe('runCli', () => {
     expect(output).toHaveLength(3);
 
     const parsed = output.map(line => JSON.parse(line));
-    expect(parsed[0]).toEqual({ status: 'ok', text: 'おはようございます', path: expect.stringMatching(/おはようございます.*\.mp3$/) });
-    expect(parsed[1]).toEqual({ status: 'ok', text: 'こんにちは', path: expect.stringMatching(/こんにちは.*\.mp3$/) });
-    expect(parsed[2]).toEqual({ status: 'ok', text: 'おやすみなさい', path: expect.stringMatching(/おやすみなさい.*\.mp3$/) });
+    expect(parsed[0]).toEqual({ status: 'ok', text: 'おはようございます', path: expect.stringMatching(/おはようございます.*\.mp3$/), reused: false });
+    expect(parsed[1]).toEqual({ status: 'ok', text: 'こんにちは', path: expect.stringMatching(/こんにちは.*\.mp3$/), reused: false });
+    expect(parsed[2]).toEqual({ status: 'ok', text: 'おやすみなさい', path: expect.stringMatching(/おやすみなさい.*\.mp3$/), reused: false });
   });
 
   // ---------------------------------------------------------------------------
@@ -422,9 +423,9 @@ describe('runCli', () => {
     expect(output).toHaveLength(3);
 
     const parsed = output.map(line => JSON.parse(line));
-    expect(parsed[0]).toEqual({ status: 'ok', text: 'おはようございます', path: expect.stringMatching(/おはようございます.*\.mp3$/) });
+    expect(parsed[0]).toEqual({ status: 'ok', text: 'おはようございます', path: expect.stringMatching(/おはようございます.*\.mp3$/), reused: false });
     expect(parsed[1]).toEqual({ status: 'failed', text: 'こんにちは', error: 'Azure timeout' });
-    expect(parsed[2]).toEqual({ status: 'ok', text: 'おやすみなさい', path: expect.stringMatching(/おやすみなさい.*\.mp3$/) });
+    expect(parsed[2]).toEqual({ status: 'ok', text: 'おやすみなさい', path: expect.stringMatching(/おやすみなさい.*\.mp3$/), reused: false });
   });
 
 });
