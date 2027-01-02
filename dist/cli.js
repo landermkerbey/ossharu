@@ -84,6 +84,7 @@ async function runCli(options) {
         .conflicts('config'))
         .option('--voice <voice>', 'voice name')
         .option('--speed <number>', 'speech speed', parseFloat)
+        .option('--pronunciation <phones>', 'SAPI phones to read a single text with, e.g. "zhang 3"')
         .option('--output-dir <path>', 'output directory')
         .option('--region <region>', 'Azure region')
         .option('--api-key <key>', 'Azure API key')
@@ -144,6 +145,7 @@ async function runCli(options) {
             try {
                 const { path: outputPath, reused } = await (0, tts_1.synthesize)({
                     text,
+                    pronunciation: opts.pronunciation,
                     voice: config.voice,
                     speed: config.speed,
                     outputDir: config.outputDir,

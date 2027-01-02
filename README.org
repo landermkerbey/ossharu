@@ -131,9 +131,10 @@ ossharu --config ossharu.config.json --batch entries.json --continue
 
 ** Duplicate detection
 
-If an output file for the same text already exists in =outputDir=, synthesis is
-skipped and the existing file path is returned. Pass =--force= to re-synthesize
-and overwrite.
+If =outputDir= already has a clip for the same text, pronunciation, voice and speed,
+synthesis is skipped and the existing file path is returned. =index.json= in that
+directory records which clip is which; a clip that is missing from it is recognized
+by its filename. Pass =--force= to re-synthesize and overwrite.
 
 #+begin_src sh
 ossharu --config ossharu.config.json --force "こんにちは"
@@ -147,6 +148,7 @@ ossharu --config ossharu.config.json --force "こんにちは"
 | =--profile=      | Named profile from the XDG config file (mutually exclusive with =--config=)          |
 | =--voice=        | Override voice name                                                                  |
 | =--speed=        | Override speech speed                                                                |
+| =--pronunciation= | SAPI phones to read a single text with, e.g. ="zhang 3"= for 长; not every voice supports it |
 | =--output-dir=   | Override output directory                                                            |
 | =--region=       | Override Azure region                                                                |
 | =--api-key=      | Override Azure API key                                                               |
@@ -163,6 +165,10 @@ derived from the source text and a timestamp:
 #+begin_example
 ./audio/こんにちは-1741234567890.mp3
 #+end_example
+
+If the text is longer than 30 characters, or contains characters that a filename
+cannot, the name also has a hash of the full text. A pronunciation is added in
+parentheses.
 
 * Testing
 

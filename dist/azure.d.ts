@@ -1,4 +1,4 @@
-import { SynthesizerFn } from './tts';
+import { SynthesizeOptions, SynthesizerFn } from './tts';
 export declare function createAzureSynthesizer(region: string, apiKey: string): SynthesizerFn;
 /**
  * The locale a voice name starts with, for `xml:lang`: "zh-CN-Yunfan:DragonHDLatestNeural" →
@@ -7,5 +7,5 @@ export declare function createAzureSynthesizer(region: string, apiKey: string): 
  * in the wrong one. Names without a locale get "en-US": SSML requires some value.
  */
 export declare function voiceLocale(voice: string): string;
-export declare function buildSsml(text: string, voice: string, speed: number): string;
+export declare function buildSsml({ text, voice, speed, pronunciation }: SynthesizeOptions): string;
 //# sourceMappingURL=azure.d.ts.map

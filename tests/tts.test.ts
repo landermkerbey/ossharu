@@ -216,4 +216,51 @@ describe('synthesizeSpeech', () => {
       expect(fs.readdirSync(tmpDir).some((f) => f.endsWith('.tmp'))).toBe(false);
     });
   });
+
+  it.each([
+    ['a hyphenated compound', 'что', 'что-то'],
+    ['a question', 'Ça va', 'Ça va?'],
+    ['a sentence with the same first 30 characters',
+      'Est-ce que vous pourriez répéter ?',
+      'Est-ce que vous pourriez répéter plus lentement ?'],
+  ])('does not reuse the audio of %s', async (_, text, similar) => {
+    const synthesizer = jest.fn(async ({ text }) => Buffer.from(text));
+    const options = { voice: 'fr-FR-HenriNeural', speed: 1.0, outputDir: tmpDir, synthesizer };
+
+    const similarPath = await synthesizeSpeech({ ...options, text: similar });
+    const outputPath = await synthesizeSpeech({ ...options, text });
+
+    expect(outputPath).not.toBe(similarPath);
+    expect(fs.readFileSync(outputPath, 'utf-8')).toBe(text);
+    // Both are found again.
+    expect(await synthesizeSpeech({ ...options, text: similar })).toBe(similarPath);
+    expect(await synthesizeSpeech({ ...options, text })).toBe(outputPath);
+    expect(synthesizer).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the pronunciations of a text apart', async () => {
+    const synthesizer = jest.fn(async ({ pronunciation }) => Buffer.from(pronunciation ?? 'none'));
+    const options = {
+      text: '长', voice: 'zh-CN-YunyangNeural', speed: 1.0, outputDir: tmpDir, synthesizer,
+    };
+
+    for (const pronunciation of [undefined, 'zhang 3', 'chang 2', 'zhang 3']) {
+      const outputPath = await synthesizeSpeech({ ...options, pronunciation });
+      expect(fs.readFileSync(outputPath, 'utf-8')).toBe(pronunciation ?? 'none');
+    }
+    expect(synthesizer).toHaveBeenCalledTimes(3);
+  });
+
+  it('reuses a clip named by its hash or pronunciation that the index does not know', async () => {
+    const synthesizer = jest.fn(async () => Buffer.from('audio'));
+    const options = { voice: 'zh-CN-YunyangNeural', speed: 1.0, outputDir: tmpDir, synthesizer };
+    const question = await synthesizeSpeech({ ...options, text: 'Ça va?' });
+    const zhang = await synthesizeSpeech({ ...options, text: '长', pronunciation: 'zhang 3' });
+    fs.unlinkSync(path.join(tmpDir, INDEX_FILE));
+
+    expect(await synthesizeSpeech({ ...options, text: 'Ça va?' })).toBe(question);
+    expect(await synthesizeSpeech({ ...options, text: '长', pronunciation: 'zhang 3' })).toBe(zhang);
+    expect(synthesizer).toHaveBeenCalledTimes(2);
+    expect(await synthesizeSpeech({ ...options, text: '长' })).not.toBe(zhang);
+  });
 });

@@ -2,14 +2,14 @@ import * as sdk from 'microsoft-cognitiveservices-speech-sdk';
 import { SynthesizeOptions, SynthesizerFn } from './tts';
 
 export function createAzureSynthesizer(region: string, apiKey: string): SynthesizerFn {
-  return ({ text, voice, speed }: SynthesizeOptions): Promise<Buffer> => {
+  return ({ text, voice, speed, pronunciation }: SynthesizeOptions): Promise<Buffer> => {
     return new Promise((resolve, reject) => {
       const speechConfig = sdk.SpeechConfig.fromSubscription(apiKey, region);
       speechConfig.speechSynthesisVoiceName = voice;
       speechConfig.speechSynthesisOutputFormat =
         sdk.SpeechSynthesisOutputFormat.Audio16Khz32KBitRateMonoMp3;
 
-      const ssml = buildSsml(text, voice, speed);
+      const ssml = buildSsml({ text, voice, speed, pronunciation });
 
       const synthesizer = new sdk.SpeechSynthesizer(speechConfig);
 
@@ -46,13 +46,18 @@ export function voiceLocale(voice: string): string {
   return locale?.[0] ?? 'en-US';
 }
 
-export function buildSsml(text: string, voice: string, speed: number): string {
+export function buildSsml(
+  { text, voice, speed, pronunciation }: SynthesizeOptions
+): string {
   const rate = speedToSsmlRate(speed);
+  const content = pronunciation
+    ? `<phoneme alphabet="sapi" ph="${escapeXml(pronunciation)}">${escapeXml(text)}</phoneme>`
+    : escapeXml(text);
   return [
     `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voiceLocale(voice)}">`,
     `  <voice name="${voice}">`,
     `    <prosody rate="${rate}">`,
-    `      ${escapeXml(text)}`,
+    `      ${content}`,
     `    </prosody>`,
     `  </voice>`,
     `</speak>`,

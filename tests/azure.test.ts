@@ -17,12 +17,19 @@ describe('voiceLocale', () => {
 
 describe('buildSsml', () => {
   it("labels the text with the voice's language, not Japanese", () => {
-    const ssml = buildSsml('三日', 'zh-CN-Yunfan:DragonHDLatestNeural', 1.0);
+    const ssml = buildSsml({ text: '三日', voice: 'zh-CN-Yunfan:DragonHDLatestNeural', speed: 1.0 });
     expect(ssml).toContain('xml:lang="zh-CN"');
     expect(ssml).not.toContain('ja-JP');
   });
 
   it('keeps Japanese voices labelled Japanese', () => {
-    expect(buildSsml('三日', 'ja-JP-Masaru:DragonHDLatestNeural', 1.0)).toContain('xml:lang="ja-JP"');
+    expect(buildSsml({ text: '三日', voice: 'ja-JP-Masaru:DragonHDLatestNeural', speed: 1.0 })).toContain('xml:lang="ja-JP"');
+  });
+
+  it('marks up a pronunciation', () => {
+    const voice = 'zh-CN-Yunfan:DragonHDLatestNeural';
+    expect(buildSsml({ text: '长', voice, speed: 1.0, pronunciation: 'zhang 3' }))
+      .toContain('<phoneme alphabet="sapi" ph="zhang 3">长</phoneme>');
+    expect(buildSsml({ text: '长', voice, speed: 1.0 })).not.toContain('phoneme');
   });
 });

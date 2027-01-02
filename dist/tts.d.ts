@@ -2,12 +2,14 @@ export interface SynthesizeOptions {
     text: string;
     voice: string;
     speed: number;
+    pronunciation?: string | undefined;
 }
 export type SynthesizerFn = (options: SynthesizeOptions) => Promise<Buffer>;
 export interface SpeechOptions {
     text: string;
     voice: string;
     speed: number;
+    pronunciation?: string | undefined;
     outputDir: string;
     synthesizer: SynthesizerFn;
     force?: boolean;
@@ -20,7 +22,8 @@ export interface SpeechResult {
     reused: boolean;
 }
 /**
- * Synthesize `text`, or return the clip already made for exactly this text, voice and speed.
+ * Synthesize `text`, or return the clip already made for exactly this text, pronunciation,
+ * voice and speed.
  * With `force`, that clip (and only that one) is made again in place.
  */
 export declare function synthesize(options: SpeechOptions): Promise<SpeechResult>;

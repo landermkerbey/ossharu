@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -5,6 +6,8 @@ export interface SynthesizeOptions {
   text: string;
   voice: string;
   speed: number;
+  // SAPI phones, for text that is read in several ways, e.g. "zhang 3" for 长.
+  pronunciation?: string | undefined;
 }
 
 export type SynthesizerFn = (options: SynthesizeOptions) => Promise<Buffer>;
@@ -13,6 +16,7 @@ export interface SpeechOptions {
   text: string;
   voice: string;
   speed: number;
+  pronunciation?: string | undefined;
   outputDir: string;
   synthesizer: SynthesizerFn;
   force?: boolean;
@@ -25,7 +29,7 @@ export const INDEX_FILE = 'index.json';
 
 interface ClipIndex {
   version: 1;
-  /** `voice␟speed␟text` → filename in the output dir. */
+  /** `voice␟speed␟text`, then `␟pronunciation` if there is one → filename in the output dir. */
   clips: Record<string, string>;
 }
 
@@ -35,8 +39,23 @@ export interface SpeechResult {
   reused: boolean;
 }
 
-const clipKey = (voice: string, speed: number, text: string): string =>
-  `${voice}\u241f${speed}\u241f${text}`;
+const clipKey = (voice: string, speed: number, text: string, pronunciation?: string): string =>
+  [voice, speed, text, ...(pronunciation ? [pronunciation] : [])].join('\u241f');
+
+const slugOf = (text: string): string =>
+  text.slice(0, MAX_TEXT_IN_FILENAME).replace(/[/\\?%*:|"<>]/g, '-');
+
+/**
+ * The part of a filename before the timestamp. If the text does not fit unchanged, a hash
+ * keeps similar texts apart.
+ */
+function fileStem(text: string, pronunciation?: string): string {
+  const slug = slugOf(text);
+  const stem = slug === text
+    ? slug
+    : `${slug}-${createHash('sha256').update(text).digest('hex').slice(0, 8)}`;
+  return pronunciation ? `${stem} (${pronunciation.replace(/[/\\?%*:|"<>]/g, '-')})` : stem;
+}
 
 function readIndex(outputDir: string): ClipIndex {
   const file = path.join(outputDir, INDEX_FILE);
@@ -55,46 +74,47 @@ function writeAtomic(file: string, data: Buffer | string): void {
 const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * A clip made before the index existed, reused only when its name can only mean this text:
- * the whole text fits the slug, the name is exactly `<slug>.mp3` or `<slug>-<digits>.mp3`, and
- * the index doesn't already hold it for another voice or speed.
+ * A clip the index doesn't know, reused only when its name is exactly `<stem>.mp3` or
+ * `<stem>-<digits>.mp3`. The oldest clips have the bare slug for a stem, which will do if the
+ * whole text fits it and no pronunciation is asked for.
  * (A prefix match would take "peut-être-….mp3" for "peut".)
  */
 function legacyClip(
   outputDir: string,
   text: string,
-  slug: string,
+  pronunciation: string | undefined,
   index: ClipIndex,
 ): string | undefined {
-  if (text.length > MAX_TEXT_IN_FILENAME) return undefined;
-  const exact = new RegExp(`^${escapeRegExp(slug)}(-\\d+)?\\.mp3$`);
+  const stems = [fileStem(text, pronunciation)];
+  if (!pronunciation && text.length <= MAX_TEXT_IN_FILENAME) stems.push(slugOf(text));
+  const exact = new RegExp(`^(${stems.map(escapeRegExp).join('|')})(-\\d+)?\\.mp3$`);
   // A file the index knows belongs to its own text, voice and speed.
   const indexed = new Set(Object.values(index.clips));
   return fs.readdirSync(outputDir).find((f) => exact.test(f) && !indexed.has(f));
 }
 
-/** `<slug>-<ms>.mp3`, moved on a millisecond at a time until no file has the name. */
-function freshName(outputDir: string, slug: string): string {
+/** `<stem>-<ms>.mp3`, moved on a millisecond at a time until no file has the name. */
+function freshName(outputDir: string, stem: string): string {
   let t = Date.now();
-  while (fs.existsSync(path.join(outputDir, `${slug}-${t}.mp3`))) t += 1;
-  return `${slug}-${t}.mp3`;
+  while (fs.existsSync(path.join(outputDir, `${stem}-${t}.mp3`))) t += 1;
+  return `${stem}-${t}.mp3`;
 }
 
 /**
- * Synthesize `text`, or return the clip already made for exactly this text, voice and speed.
+ * Synthesize `text`, or return the clip already made for exactly this text, pronunciation,
+ * voice and speed.
  * With `force`, that clip (and only that one) is made again in place.
  */
 export async function synthesize(options: SpeechOptions): Promise<SpeechResult> {
-  const { text, voice, speed, outputDir, synthesizer, force } = options;
+  const { text, voice, speed, pronunciation, outputDir, synthesizer, force } = options;
 
-  const slug = text.slice(0, MAX_TEXT_IN_FILENAME).replace(/[/\\?%*:|"<>]/g, '-');
-  const key = clipKey(voice, speed, text);
+  const key = clipKey(voice, speed, text, pronunciation);
   const index = readIndex(outputDir);
   const indexed = index.clips[key];
   const known =
     indexed && fs.existsSync(path.join(outputDir, indexed))
       ? indexed
-      : legacyClip(outputDir, text, slug, index);
+      : legacyClip(outputDir, text, pronunciation, index);
 
   if (known && !force) {
     if (!indexed) {
@@ -104,9 +124,11 @@ export async function synthesize(options: SpeechOptions): Promise<SpeechResult> 
     return { path: path.join(outputDir, known), reused: true };
   }
 
-  const audioData = await synthesizer({ text, voice, speed });
+  const audioData = await synthesizer({
+    text, voice, speed, ...(pronunciation && { pronunciation }),
+  });
 
-  const filename = known ?? freshName(outputDir, slug);
+  const filename = known ?? freshName(outputDir, fileStem(text, pronunciation));
   writeAtomic(path.join(outputDir, filename), audioData);
   // Re-read: another process may have added clips meanwhile.
   const latest = readIndex(outputDir);

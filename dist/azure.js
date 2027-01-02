@@ -38,13 +38,13 @@ exports.voiceLocale = voiceLocale;
 exports.buildSsml = buildSsml;
 const sdk = __importStar(require("microsoft-cognitiveservices-speech-sdk"));
 function createAzureSynthesizer(region, apiKey) {
-    return ({ text, voice, speed }) => {
+    return ({ text, voice, speed, pronunciation }) => {
         return new Promise((resolve, reject) => {
             const speechConfig = sdk.SpeechConfig.fromSubscription(apiKey, region);
             speechConfig.speechSynthesisVoiceName = voice;
             speechConfig.speechSynthesisOutputFormat =
                 sdk.SpeechSynthesisOutputFormat.Audio16Khz32KBitRateMonoMp3;
-            const ssml = buildSsml(text, voice, speed);
+            const ssml = buildSsml({ text, voice, speed, pronunciation });
             const synthesizer = new sdk.SpeechSynthesizer(speechConfig);
             synthesizer.speakSsmlAsync(ssml, (result) => {
                 synthesizer.close();
@@ -72,13 +72,16 @@ function voiceLocale(voice) {
     const locale = /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|\d{3})(-[a-z]+)?)?(?=-)/.exec(voice);
     return locale?.[0] ?? 'en-US';
 }
-function buildSsml(text, voice, speed) {
+function buildSsml({ text, voice, speed, pronunciation }) {
     const rate = speedToSsmlRate(speed);
+    const content = pronunciation
+        ? `<phoneme alphabet="sapi" ph="${escapeXml(pronunciation)}">${escapeXml(text)}</phoneme>`
+        : escapeXml(text);
     return [
         `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voiceLocale(voice)}">`,
         `  <voice name="${voice}">`,
         `    <prosody rate="${rate}">`,
-        `      ${escapeXml(text)}`,
+        `      ${content}`,
         `    </prosody>`,
         `  </voice>`,
         `</speak>`,
